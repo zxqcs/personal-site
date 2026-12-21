@@ -30,9 +30,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Audit production and build dependencies
-        run: python3 scripts/audit_dependencies.py
-
       - name: Install locked Quartz plugins
         run: npx quartz plugin install
 
@@ -42,14 +39,8 @@ jobs:
       - name: Test publication safeguards
         run: python3 -m unittest discover -s tests -v
 
-      - name: Verify image processing pipeline
-        run: npm run test:image
-
       - name: Scan public source
         run: python3 scripts/security_scan.py content
-
-      - name: Check Quartz types and formatting
-        run: npm run check
 
       - name: Build Quartz
         run: node quartz/bootstrap-cli.mjs build

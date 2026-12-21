@@ -6,8 +6,6 @@ configuration:
   enablePopovers: true
   analytics: null
   locale: zh-CN
-  # 运行 `python scripts/configure_site.py --github-user ...` 后替换。
-  # 未替换占位符时，验证与部署会失败关闭（fail closed）。
   baseUrl: zxqcs.github.io/personal-site
   ignorePatterns:
     - private

@@ -2,95 +2,80 @@
 
 ## 写作与发布的关系
 
-在 Obsidian 中打开 `~/Documents/PublicVault`，所有公开文章都在这里编辑。它是文章的唯一原稿。网站工程位于本仓库；其中的 `content/` 是发布时生成的副本，不要直接编辑。
+现在采用多终端直发架构：在任意终端的 Obsidian 中写笔记，通过 **Enveloppe** 插件把带 `publish: true` 的笔记直接提交到 GitHub 仓库 `personal-site` 的 `content/` 目录。GitHub Actions 会自动完成配置校验、单元测试、安全扫描、Quartz 5 构建并部署到 GitHub Pages。
 
-发布路径为：PublicVault → 安全检查与单向复制 → `content/` → GitHub 仓库 → GitHub Actions 运行 Quartz → GitHub Pages。
-
-Private Vault 不属于这条路径，也不能填入发布配置。发布前仍需亲自检查文章是否适合公开；自动扫描只能拦截部分常见敏感内容。
-
-## 首次准备
-
-先进入网站工程目录；以下命令都在此目录运行：
-
-```bash
-cd /path/to/personal-site
+```text
+Obsidian（Enveloppe）→ GitHub content/ → GitHub Actions → GitHub Pages
 ```
 
-将 `/path/to/personal-site` 换成网站工程在本机的实际路径。本项目使用 Node.js 24 和 npm 10.9.2 或更新版本。运行 `node --version`，应显示 `v24.x`。如果已用版本管理器切换到 Node 24，安装依赖用 `npm ci`。
+本仓库的 `content/` 是唯一线上内容源，不再从本地 `PublicVault` 复制，也不需要运行本地发布、发布前检查或回滚脚本。Private Vault 不属于这条链路，不要把 Private Vault 或其文件放入用于发布的 Obsidian 仓库。
 
-当前电脑的默认版本是 Node 25；可用下面的方式仅为一条命令临时使用 Node 24，无需改动系统默认版本。首次运行会下载 Node 24，以后复用缓存。首次安装依赖时运行：
+自动安全扫描只能拦截常见秘密模式、敏感文件名和符号链接，不能识别图片、PDF 或普通文字中的所有隐私信息。发布前仍需亲自检查内容是否适合公开。
+
+## 新终端配置要点
+
+1. 安装 Obsidian 与 Enveloppe 插件。把仅用于公开内容的 Obsidian 仓库同步到新终端；不要同步 Private Vault。
+2. 在 Enveloppe 中配置 GitHub 仓库：
+   - 仓库：`zxqcs/personal-site`
+   - 分支：`main`
+   - 仓库内目标目录：`content`
+   - 发布条件：笔记 frontmatter 中带 `publish: true` 才上传
+   - 如插件支持，启用“远程删除同步”，以便在本地取消发布或删除笔记时清理 `content/` 中对应文件
+3. 生成仅授权 `zxqcs/personal-site` 仓库 `Contents: Read and write` 权限的 GitHub Fine-grained PAT。Token 只保存在本机 Obsidian/Enveloppe 配置或系统凭据存储中，**不要**把含 Token 的配置、`.obsidian/`、`.env` 或任何凭据提交到公开仓库。
+4. 在新终端首次同步后，确认只新增/修改了预期笔记，没有带上本机配置、Private Vault 文件或符号链接。
+
+公共仓库的 GitHub Pages 与 Actions 无需在新终端重复设置。
+
+## 日常发布
+
+1. 在 Obsidian 中写笔记，检查标题、链接、图片和任何可能涉及隐私的内容。
+2. 在笔记 frontmatter 中加入：
+
+   ```yaml
+   publish: true
+   ```
+
+3. 通过 Enveloppe 上传。插件会把符合条件的笔记写入仓库的 `content/` 并提交到 `main`。
+4. 打开 [GitHub Actions](https://github.com/zxqcs/personal-site/actions)，确认最新一次构建和部署成功，再访问 [网站首页](https://zxqcs.github.io/personal-site/) 检查新文章、搜索、WikiLink、RSS（`index.xml`）、站点地图（`sitemap.xml`）及不存在页面的 404 响应。GitHub Pages 更新可能有短暂缓存延迟。
+
+如果 Actions 失败，先看对应步骤日志：常见原因是配置校验失败、单元测试失败、内容触发了安全扫描，或 Quartz 构建失败。不要在未解决原因的情况下绕过安全检查。
+
+## 下架文章
+
+有两种方式：
+
+- **保留原稿但下架**：把该笔记 frontmatter 中的 `publish` 改为 `false`，等待 Enveloppe 同步删除 `content/` 中的对应文件并提交。
+- **删除原稿**：直接在 Obsidian 中删除笔记，等待 Enveloppe 同步删除 `content/` 中的对应文件并提交。
+
+确认清理提交已推送到 `main`，并检查 Actions 成功重新部署。若远端 `content/` 仍有残留文件，可在 Obsidian/Enveloppe 中重新同步，或在 GitHub 上确认后删除对应文件并提交；不要留下已下架但仍会生成页面的文件。
+
+若怀疑已经公开了敏感信息，先撤销或轮换凭据，并视为已泄露。仅下架文章或回滚网站不能清除 Git 历史、fork、缓存或日志；涉及历史清理前应按 [SECURITY.md](SECURITY.md) 先做安全评估。
+
+## 保护 `index.md`
+
+`content/index.md` 是网站首页与主要导航入口。请始终保留它并保持 `publish: true`，不要误删、改名或改成 `publish: false`，也不要在同步时让其他同名笔记覆盖它。修改首页导航后同样需要检查 Actions 与线上页面。
+
+## 本地检查（可选）
+
+日常发布由 GitHub Actions 自动执行以下检查；如需在本地复现，可在仓库根目录运行：
 
 ```bash
-npm_config_cache=/tmp/personal-site-npm-cache npm exec --yes --package=node@24.21.0 -- sh -c 'npm ci'
+python3 scripts/validate_config.py
+python3 -m unittest discover -s tests -v
+python3 scripts/security_scan.py content
 ```
 
-`npm ci` 目前可能提示 4 项高危告警，来源是同一条尚无修复版本的 Quartz 构建依赖链；具体风险与限定范围见 [SECURITY.md](SECURITY.md)。正式发布仍会运行仓库的依赖审计，其他高危告警会阻断发布。
+如需本地构建 Quartz，请先确认 `node --version` 为 `v24.x`（Node.js 24），然后运行：
 
-本机的 `config/publish.local.toml` 已指向 `~/Documents/PublicVault` 对应的绝对路径。这个文件被 Git 忽略，不会上传。换电脑时，复制 `config/publish.example.toml` 为 `config/publish.local.toml`，再填入新电脑上 PublicVault 的绝对路径。不要填 Private Vault。
+```bash
+npm ci
+npx quartz plugin install
+node quartz/bootstrap-cli.mjs build
+python3 scripts/security_scan.py public
+```
 
-GitHub 仓库、Pages 发布源和站点地址已经配置完成；日常发文无需重复设置。
-
-## 每次发布
-
-1. 在 PublicVault 中写好文章，检查标题、链接、图片和任何可能涉及隐私的内容。当前发布白名单包括根目录 `index.md`，以及 `about/`、`thoughts/`、`essays/`、`projects/`、`fiction/`、`assets/` 中允许类型的文件。
-2. 在网站工程目录预览将新增、修改和删除的文件。这一步不改动文件或远端：
-
-   ```bash
-   python3 scripts/publish.py --dry-run
-   ```
-
-3. 核对预览后，复制到网站工程。脚本会再次询问；只有输入 `y` 才会更新 `content/` 和发布清单。此时还没有提交或上传：
-
-   ```bash
-   python3 scripts/publish.py --publish
-   ```
-
-4. 先运行完整发布检查，包括配置、安全扫描、自动化测试、依赖审计和 Quartz 构建。这一步不会提交或上传。若终端已切换到 Node 24，直接运行：
-
-   ```bash
-   python3 scripts/release.py --dry-run
-   ```
-
-   若终端仍是 Node 25，运行已在本机验证通过的临时 Node 24 命令：
-
-   ```bash
-   npm_config_cache=/tmp/personal-site-npm-cache npm exec --yes --package=node@24.21.0 -- sh -c 'python3 scripts/release.py --dry-run'
-   ```
-
-5. 检查通过后发布。脚本先询问是否创建本地提交，再询问是否推送到公开仓库；推送后 GitHub Actions 自动部署网站。终端已是 Node 24 时运行：
-
-   ```bash
-   python3 scripts/release.py --release --push
-   ```
-
-   终端仍是 Node 25 时运行：
-
-   ```bash
-   npm_config_cache=/tmp/personal-site-npm-cache npm exec --yes --package=node@24.21.0 -- sh -c 'python3 scripts/release.py --release --push'
-   ```
-
-如果预览显示没有变化，就不需要继续发布。`release.py --dry-run` 在没有待发布变更时会直接结束，不会重复执行全部检查。如果在第二次确认时选择不推送，本地提交会保留；确认提交内容后，可用 `git push origin main` 完成推送。
-
-网站工程的格式检查不要求改写 Obsidian 原稿；`content/` 不参加 Prettier 检查，但仍会接受发布安全扫描。Quartz 构建由脚本直接调用仓库内的入口，无需手动运行 `npx quartz build`。
-
-## 上线验收
-
-在 [GitHub Actions](https://github.com/zxqcs/personal-site/actions) 确认最新的构建和部署都成功，再打开 [网站首页](https://zxqcs.github.io/personal-site/)与新文章检查。必要时再核对搜索、WikiLink、RSS（`index.xml`）、站点地图（`sitemap.xml`）和不存在页面的 404 响应。GitHub Pages 更新可能有短暂缓存延迟。
-
-若检查失败或部署失败，先看命令输出或对应的 Actions 日志。`config/publish.local.toml`、`.obsidian/`、Private Vault 文件和凭据都不应进入公开 Git 历史。
+本地构建只用于预览或排查问题，不再需要提交 `public/`，也不需要用本地脚本推送发布。
 
 ## 回滚已发布内容
 
-先从 `git log --oneline` 找到确认正常的旧提交。回滚要求网站工程的 Git 工作区完全干净；先预览目标与当前发布副本的差异：
-
-```bash
-python3 scripts/rollback.py --to 旧提交ID
-```
-
-确认后执行：
-
-```bash
-python3 scripts/rollback.py --to 旧提交ID --apply --push
-```
-
-脚本会分别询问是否创建回滚提交、是否推送。它只恢复网站的 `content/` 和发布清单，随后由 GitHub Actions 重新部署；PublicVault 原稿不会改变，Git 历史也不会被改写。以后再次从 PublicVault 正常发布，会重新带入原稿中的最新内容。
+Git 历史就是发布历史。如需回滚某次内容变更，可在 GitHub 上对相应提交使用 Revert，或本地执行 `git revert <提交ID>` 后按流程提交并推送，由 GitHub Actions 重新部署。不要用强制推送改写公开历史。

@@ -3,10 +3,10 @@
 ## Immutable boundaries
 
 - Never search for, enumerate, open, index, or modify any Private Vault.
-- `../PublicVault` is the only content source. `content/` is a generated copy and must not be edited by hand.
-- Never create a symlink or bidirectional sync between PublicVault and this repository.
+- `content/` in this repository is the single source of truth for published articles. It is maintained through Obsidian and the Enveloppe plugin; do not reproduce the old local `PublicVault` publishing pipeline.
+- Never create a symlink inside `content/`.
 - Never weaken a failed security check to make a publication succeed.
-- Never add `config/publish.local.toml`, credentials, absolute user paths, or Private Vault data to Git.
+- Never add credentials, Enveloppe plugin configuration containing tokens, `.obsidian/`, `.env`, absolute user paths, or Private Vault data to Git.
 - Never force-push or rewrite public history without explicit user approval and a security review.
 
 ## Agent allocation
@@ -18,9 +18,8 @@
 
 ## Required workflow
 
-1. Edit prose only in PublicVault.
-2. Run `python3 scripts/publish.py --dry-run`.
-3. Review every add, modify, and delete plus the content digest.
-4. Run `python3 scripts/publish.py --publish` and confirm.
-5. Run `python3 scripts/release.py --dry-run`.
-6. Only after review, run `python3 scripts/release.py --release --push`; commit and push have separate confirmations.
+1. Write prose in the publishing vault and mark publishable notes with `publish: true`.
+2. Review the note for private or sensitive material; automated scans are only a backstop.
+3. Let Enveloppe upload the note to `content/` on `main`.
+4. Confirm GitHub Actions validation, tests, security scans and Quartz build pass.
+5. Verify the deployed page; do not bypass or weaken checks when they fail.
